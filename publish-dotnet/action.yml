@@ -1,0 +1,41 @@
+name: Publish-dotnet
+description: Push packages built by Package-dotnet to nuget.org
+
+# This is a composite action, not a reusable workflow, on purpose: nuget.org Trusted Publishing
+# validates the workflow file the job is defined in, so the job must live in the calling repo.
+# The nuget.org policy should point at the calling repo and its workflow file.
+#
+# The calling job needs the id-token: write permission.
+
+inputs:
+  nuget-user:
+    description: nuget.org username (profile name, not email) that created the Trusted Publishing policy
+    required: true
+  artifact-name:
+    description: Name of the artifact uploaded by Package-dotnet
+    required: false
+    default: nuget-packages
+
+runs:
+  using: composite
+  steps:
+  - name: Download Package Artifact
+    id: download-package
+    uses: actions/download-artifact@v8
+    with:
+      name: ${{ inputs.artifact-name }}
+      path: ${{ runner.temp }}/packages
+
+  # The temporary key is short-lived, so request it right before it is used
+  - name: NuGet Login
+    id: login
+    uses: NuGet/login@v1
+    with:
+      user: ${{ inputs.nuget-user }}
+
+  - name: Push to nuget.org
+    shell: bash
+    env:
+      PACKAGES: ${{ steps.download-package.outputs.download-path }}
+      API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+    run: dotnet nuget push "$PACKAGES/*.nupkg" --api-key "$API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate

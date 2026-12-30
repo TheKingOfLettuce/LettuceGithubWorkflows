@@ -1,57 +1,46 @@
 name: Package-dotnet
 
+# Packs the project and uploads the .nupkg files as an artifact.
+# Pair with the publish-dotnet action, which downloads that artifact and pushes it.
+
 on:
   workflow_call:
     inputs:
-        dotnet-version:
-            required: true
-            type: string
-        configuration:
-            required: true
-            type: string
-        upload-artifact:
-            required: false
-            type: boolean
-        artifact-name:
-          required: false
-          type: string
-        bin-dir:
-          required: false
-          type: string
-        project-path:
-          required: false
-          type: string
-          default: ""
-    outputs:
-      artifact-id:
-        description: "The ID of the uploaded artifact, if upload-artifact is set to true"
-        value: ${{ jobs.create-package.outputs.artifact-id }}
+      dotnet-version:
+        required: true
+        type: string
+      configuration:
+        required: false
+        type: string
+        default: Release
+      project-path:
+        required: false
+        type: string
+        default: ""
+      artifact-name:
+        required: false
+        type: string
+        default: nuget-packages
 
 jobs:
   create-package:
     runs-on: ubuntu-latest
 
-    outputs:
-      artifact-id: ${{ steps.upload-artifact.outputs.artifact-id }}
-
     steps:
     - name: Checkout Project
-      uses: actions/checkout@v4
+      uses: actions/checkout@v6
 
     - name: Setup .NET
-      uses: actions/setup-dotnet@v4
+      uses: actions/setup-dotnet@v5
       with:
         dotnet-version: ${{ inputs.dotnet-version }}
 
     - name: Create Nuget Package
-      run: dotnet pack ${{ inputs.project-path }} --configuration ${{ inputs.configuration }}
+      run: dotnet pack ${{ inputs.project-path }} --configuration ${{ inputs.configuration }} --output "$RUNNER_TEMP/packages"
 
     - name: Upload Artifact
-      id: upload-artifact
-      if: "${{ inputs.upload-artifact }}"
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         if-no-files-found: error
-        name: "${{ inputs.artifact-name }}"
-        path: "${{ inputs.bin-dir }}/bin/${{ inputs.configuration }}/*.nupkg"
-
+        name: ${{ inputs.artifact-name }}
+        path: ${{ runner.temp }}/packages/*.nupkg
